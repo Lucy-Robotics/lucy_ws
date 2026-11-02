@@ -82,6 +82,7 @@
     },
     {
       "id": "gazebo",
+      "requires_component": "simulation",
       "name": "Physics Simulator (Gazebo)",
       "description": "(mode:=sim)",
       "type": "modifier",
@@ -95,6 +96,7 @@
     },
     {
       "id": "headless",
+      "requires_component": "simulation",
       "name": "Headless",
       "description": "(server-only, no GUI)",
       "type": "modifier",
@@ -119,6 +121,7 @@
     },
     {
       "id": "control_panel",
+      "requires_component": "control_panel",
       "name": "Control Panel",
       "description": "Web-based UI",
       "url": "${LUCY_LCP_SCHEME}://localhost:${LUCY_LCP_PUBLISHED_HOST_PORT}",
@@ -146,6 +149,7 @@
     },
     {
       "id": "rviz",
+      "requires_component": "visualisation",
       "name": "Visualizer (RViz)",
       "description": "(use Control Panel 3D if OpenGL fails)",
       "type": "modifier",
@@ -169,6 +173,7 @@
     },
     {
       "id": "rqt",
+      "requires_component": "visualisation",
       "name": "rqt GUI",
       "description": "Main ROS 2 GUI tool",
       "type": "tool",
