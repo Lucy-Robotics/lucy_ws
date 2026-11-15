@@ -48,7 +48,7 @@
     {
       "id": "robot_inmoov",
       "requires_component": "robot_inmoov",
-      "name": "Robot: InMoov",
+      "name": "InMoov",
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -60,7 +60,7 @@
     {
       "id": "robot_so_arm101",
       "requires_component": "robot_so_arm101",
-      "name": "Robot: SO-ARM101",
+      "name": "SO-ARM101",
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -72,7 +72,7 @@
     {
       "id": "robot_inmoov_i2",
       "requires_component": "robot_inmoov_i2",
-      "name": "Robot: InMoov i2",
+      "name": "InMoov i2",
       "description": "(robot_package:=inmoov_i2_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -84,7 +84,7 @@
     {
       "id": "robot_marty",
       "requires_component": "robot_marty",
-      "name": "Robot: Marty",
+      "name": "Marty",
       "description": "(robot_package:=marty_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -107,8 +107,8 @@
     {
       "id": "gazebo",
       "requires_component": "simulation",
-      "name": "... with Simulator",
-      "description": "(Gazebo)",
+      "name": "Physics Simulator (Gazebo)",
+      "description": "(mode:=sim)",
       "type": "modifier",
       "dependencies": ["core"],
       "conflicts": [],
@@ -121,7 +121,7 @@
     {
       "id": "headless",
       "requires_component": "simulation",
-      "name": "... headless",
+      "name": "Headless",
       "description": "(server-only, no GUI)",
       "type": "modifier",
       "dependencies": ["gazebo"],
@@ -132,6 +132,7 @@
     },
     {
       "id": "hardware",
+      "requires_component": "firmware",
       "name": "Hardware",
       "description": "(physical robot, through the bridge its package names: mode:=real)",
       "type": "modifier",
@@ -139,6 +140,7 @@
       "conflicts": [],
       "choice": "launch mode",
       "command": "mode:=real",
+      "crash_log_window": "core",
       "readiness_check": "bash scripts/instance_pgrep.sh -f '[l]ucy-embedded-firmware-(linux|mcu-bridge)' >/dev/null 2>&1",
       "readiness_timeout": 30,
       "default_on": false
@@ -196,8 +198,8 @@
     {
       "id": "rviz",
       "requires_component": "visualisation",
-      "name": "... with Visualizer",
-      "description": "(RViz — use Control Panel 3D if OpenGL fails)",
+      "name": "Visualizer (RViz)",
+      "description": "(use Control Panel 3D if OpenGL fails)",
       "type": "modifier",
       "dependencies": ["core"],
       "conflicts": [],
