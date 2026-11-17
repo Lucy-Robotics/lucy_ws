@@ -25,7 +25,7 @@ from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 
 ESCAPE_DELAY_MS = 50
 
-MIN_TERM_HEIGHT = 16
+MIN_TERM_HEIGHT = 18
 MIN_TERM_WIDTH = 40
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
