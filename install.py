@@ -46,6 +46,7 @@ from install_retry import with_retries
 sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
 from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
 from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
+from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -1055,6 +1056,9 @@ def run_flow(
     load_dotenv(root)
     require_disk_space(root, log)
     require_real_python()
+    ros_notice = system_ros_notice(drop_system_ros())
+    if ros_notice:
+        log(f"NOTE: {ros_notice}")
     if developer is None:
         developer = env_flag("DEV")
     if developer:

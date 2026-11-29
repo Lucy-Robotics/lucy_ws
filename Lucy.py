@@ -14,6 +14,7 @@ except ImportError:  # Windows: handled by windows_main
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
 from host.interpreter import UnusablePythonError, require_curses, use_real_interpreter  # noqa: E402
+from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 
 ESCAPE_DELAY_MS = 50
 
@@ -286,6 +287,9 @@ if __name__ == "__main__":
     except UnusablePythonError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
+    ros_notice = system_ros_notice(drop_system_ros())
+    if ros_notice:
+        print(f"NOTE: {ros_notice}")
     if args.ws:
         # launch_lucy.sh pins this session instead of picking the next free one.
         os.environ["LUCY_TMUX_SESSION"] = args.ws
