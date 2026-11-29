@@ -44,6 +44,7 @@ from typing import Callable, Iterable, Optional
 from install_retry import with_retries
 
 sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
+from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
 from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
 from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
@@ -1098,6 +1099,7 @@ def run_flow(
         log("Skipping workspace build (--skip-build).")
     else:
         build_workspace(root, run_command, log, developer=developer)
+        warnings.extend(w for w in [avr_toolchain_warning(root)] if w)
 
     return {"mode": mode, "developer": developer, "fetch_method": effective,
             "skip_build": skip_build, "warnings": warnings}
