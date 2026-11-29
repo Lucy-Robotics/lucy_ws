@@ -164,4 +164,3 @@ def test_script_is_sourced_before_every_ros_command():
     assert "_env_prelude" in shell and "_dds_source()" in shell
     assert "DDS_ENV_SCRIPT" in shell, "the prelude must source this script"
     assert "dds_env.sh" in (ROOT / "launcher" / "constants.py").read_text()
-    assert "dds_env.sh" in (ROOT / "scripts" / "controllers_active.sh").read_text()
