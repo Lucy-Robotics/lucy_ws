@@ -45,6 +45,7 @@ from install_retry import with_retries
 
 sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
 from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
+from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -66,6 +67,7 @@ REQUIREMENT_DOCS = {
     "workspace-path": ("Workspace path without spaces", ""),
     "macos-sdk": ("macOS SDK the Pixi linker can read", ""),
     "disk-space": ("Free disk space", ""),
+    "host-python": ("Python interpreter", ""),
     "nix-ld": (" REQUIREMENT, MANUAL ACTION REQUIRED:\nPlease enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details."),
 }
 
@@ -1030,6 +1032,13 @@ def require_disk_space(project_root: Path, log: Log = print) -> None:
         fail("disk-space", disk_space_help(shortfalls))
 
 
+def require_real_python() -> None:
+    try:
+        use_real_interpreter()
+    except UnusablePythonError as exc:
+        fail("host-python", str(exc))
+
+
 def run_flow(
     project_root: Path | str,
     mode: InstallMode = "install",
@@ -1045,6 +1054,7 @@ def run_flow(
     root = Path(project_root)
     load_dotenv(root)
     require_disk_space(root, log)
+    require_real_python()
     if developer is None:
         developer = env_flag("DEV")
     if developer:

@@ -12,6 +12,9 @@ try:
 except ImportError:  # Windows: handled by windows_main
     curses = None
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+from host.interpreter import UnusablePythonError, require_curses, use_real_interpreter  # noqa: E402
+
 ESCAPE_DELAY_MS = 50
 
 MIN_TERM_HEIGHT = 15
@@ -277,6 +280,12 @@ def main_tui(stdscr):
 
 if __name__ == "__main__":
     args = parse_args()
+    try:
+        use_real_interpreter()
+        require_curses(curses)
+    except UnusablePythonError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(1)
     if args.ws:
         # launch_lucy.sh pins this session instead of picking the next free one.
         os.environ["LUCY_TMUX_SESSION"] = args.ws
