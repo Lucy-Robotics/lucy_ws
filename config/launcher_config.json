@@ -30,16 +30,7 @@
           "check": "bash scripts/instance_pgrep.sh -f '[c]ontrol_supervisor_node' >/dev/null 2>&1"
         },
         {
-          "label": "Building robot model",
-          "check": "bash scripts/instance_pgrep.sh -f '[r]obot_state_publisher' >/dev/null 2>&1"
-        },
-        {
-          "label": "Starting controller manager",
-          "check": "bash scripts/controllers_active.sh 0"
-        },
-        {
-          "label": "Activating controllers",
-          "check": "bash scripts/controllers_active.sh 1"
+          "supervisor_state": "${LUCY_CONTROL_STATE_FILE}"
         }
       ],
       "readiness_timeout": 150,

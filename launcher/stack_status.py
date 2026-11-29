@@ -24,8 +24,8 @@ def stack_status(state) -> dict | None:
         return None
     status = get_pkg_status(core)
     robot = next((p.requires_pkg for p in state._robot_packages() if p.selected), "")
-    stage = core.stage if status == "loading" else None
-    return {
+    stage = core.stage if status in ("loading", "calibration", "failed") else None
+    result = {
         "robot": robot,
         "status": status,
         "ready": status == "running",
@@ -33,6 +33,9 @@ def stack_status(state) -> dict | None:
         "total": stage["total"] if stage else 0,
         "label": stage["label"] if stage else status.capitalize(),
     }
+    if status in ("calibration", "failed"):
+        result["reason"] = (stage or {}).get("reason", "")
+    return result
 
 
 def write_stack_status(state) -> None:
