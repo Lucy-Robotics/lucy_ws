@@ -59,34 +59,6 @@ def get_skipped_packages() -> list[str]:
     return skip
 
 
-def get_tested_packages(skip: list[str]) -> list[str]:
-    """Return the package names that colcon would test."""
-    command = [
-        "colcon",
-        "list",
-        "--names-only",
-        "--packages-skip",
-        *skip,
-    ]
-
-    result = subprocess.run(
-        command,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    if result.returncode != 0:
-        return []
-
-    return [
-        line.strip()
-        for line in result.stdout.splitlines()
-        if line.strip()
-    ]
-
-
 def tail_file(path: Path, lines: int) -> None:
     """Print the last N lines of a text file."""
     try:
@@ -116,27 +88,12 @@ def contains_pattern(path: Path, pattern: re.Pattern[str]) -> bool:
     return bool(pattern.search(content))
 
 
-def dump_failure_logs(skip: list[str]) -> None:
+def dump_failure_logs() -> None:
     """Dump colcon test results and relevant failure logs."""
-
-    tested = get_tested_packages(skip)
 
     print("::group::colcon test-result")
 
-    if tested:
-        command = [
-            "colcon",
-            "test-result",
-            "--verbose",
-            "--packages-select",
-            *tested,
-        ]
-    else:
-        command = [
-            "colcon",
-            "test-result",
-            "--verbose",
-        ]
+    command = ["colcon", "test-result", "--verbose"]
 
     subprocess.run(
         command,
@@ -205,7 +162,7 @@ def main() -> int:
     result = run(args)
 
     if result.returncode != 0:
-        dump_failure_logs(skip)
+        dump_failure_logs()
 
     return result.returncode
 
