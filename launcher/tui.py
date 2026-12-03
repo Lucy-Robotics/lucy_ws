@@ -87,6 +87,8 @@ def _draw_pkg_row(
         "running": (" [RUNNING]", curses.color_pair(4)),
         "loading": (" [LOADING]", curses.color_pair(1)),
         "stopping": (" [STOPPING]", curses.color_pair(1)),
+        "calibration": (" [CALIBRATION]", curses.color_pair(1) | curses.A_BOLD),
+        "failed": (" [FAILED]", curses.color_pair(2) | curses.A_BOLD),
         "crashed": (" [CRASHED]", curses.color_pair(2) | curses.A_BOLD),
         "stopped": (" [STOPPED]", curses.A_DIM),
     }

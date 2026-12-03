@@ -58,7 +58,7 @@ def test_second_instance_gets_its_own_markers_and_gazebo_partition():
     instance.export_instance_env("lucy_ws_1", env)
     assert env["LUCY_TMUX_SESSION"] == "lucy_ws_1"
     assert env["GZ_PARTITION"] == "lucy_ws_1"
-    assert env["LUCY_CONTROL_READY_FILE"].endswith(".lucy_ws_1")
+    assert env["LUCY_CONTROL_STATE_FILE"].endswith(".lucy_ws_1")
     assert "lucy_ws_1" in env["LUCY_CLI_READY_FILE"]
 
 

@@ -224,8 +224,10 @@ class StatusPoller:
             self._wake.clear()
 
 
+_STAGE_KIND_STATUS = {"calibration": "calibration", "fault": "failed"}
+
+
 def get_pkg_status(pkg):
-    """Return one of: running, loading, crashed, stopped, stopping."""
     if pkg.id in _pkg_stop_times:
         if not pkg.is_running:
             _pkg_stop_times.pop(pkg.id, None)
@@ -242,6 +244,10 @@ def get_pkg_status(pkg):
     if pkg.ready:
         _pkg_start_times.pop(pkg.id, None)
         return "running"
+    stage_kind = (getattr(pkg, "stage", None) or {}).get("kind")
+    if pkg.is_running and stage_kind in _STAGE_KIND_STATUS:
+        _pkg_start_times.pop(pkg.id, None)
+        return _STAGE_KIND_STATUS[stage_kind]
     if pkg.id in _intended_running:
         if not pkg.is_running:
             _pkg_start_times.pop(pkg.id, None)
@@ -275,6 +281,9 @@ def _nav_hint(pkg):
     return f"({pkg.nav_hint})"
 
 
+_REASON_HINT_MAX = 80
+
+
 def _stage_hint(pkg, status):
     """Readiness progress for a package, e.g. "6/8 Building robot model...".
 
@@ -285,6 +294,11 @@ def _stage_hint(pkg, status):
     Shown only while loading: a stage reads as progress, and next to STOPPED or
     CRASHED it would instead look like something still on its way."""
     stage = getattr(pkg, "stage", None)
+    if status in ("calibration", "failed") and stage and stage.get("reason"):
+        reason = " ".join(str(stage["reason"]).split())
+        if len(reason) > _REASON_HINT_MAX:
+            reason = reason[: _REASON_HINT_MAX - 3] + "..."
+        return reason
     if status != "loading" or not stage:
         return ""
     return f"{stage['index']}/{stage['total']} {stage['label']}..."
