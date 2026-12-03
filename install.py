@@ -22,6 +22,9 @@ skips the prompt, LUCY_SKIP_PIXI_UPGRADE=1 fails instead.
 On Linux/macOS a missing tmux (needed by launch_lucy.sh) is installed with
 `pixi global install tmux`; an existing tmux is never replaced.
 LUCY_TMUX_AUTO_INSTALL=1 skips the prompt, LUCY_SKIP_TMUX_INSTALL=1 only warns.
+
+The install stops first when the disk lacks the space it needs (scripts/host/disk_space.py);
+LUCY_SKIP_DISK_CHECK=1 skips that check.
 """
 
 from __future__ import annotations
@@ -41,6 +44,10 @@ from typing import Callable, Iterable, Optional
 from install_retry import with_retries
 
 sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
+from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
+from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
+from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
+from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -61,6 +68,8 @@ REQUIREMENT_DOCS = {
              "https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022"),
     "workspace-path": ("Workspace path without spaces", ""),
     "macos-sdk": ("macOS SDK the Pixi linker can read", ""),
+    "disk-space": ("Free disk space", ""),
+    "host-python": ("Python interpreter", ""),
     "nix-ld": (" REQUIREMENT, MANUAL ACTION REQUIRED:\nPlease enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details."),
 }
 
@@ -1016,6 +1025,22 @@ def setup_firmware_toolchain(
 # --- flow --------------------------------------------------------------------
 
 
+def require_disk_space(project_root: Path, log: Log = print) -> None:
+    if env_flag("LUCY_SKIP_DISK_CHECK"):
+        return
+    log(f"Checking free disk space on {project_root} ...")
+    shortfalls = disk_space_shortfalls(project_root)
+    if shortfalls:
+        fail("disk-space", disk_space_help(shortfalls))
+
+
+def require_real_python() -> None:
+    try:
+        use_real_interpreter()
+    except UnusablePythonError as exc:
+        fail("host-python", str(exc))
+
+
 def run_flow(
     project_root: Path | str,
     mode: InstallMode = "install",
@@ -1030,6 +1055,11 @@ def run_flow(
     """Run a full install/update/repair/build-only; returns a summary."""
     root = Path(project_root)
     load_dotenv(root)
+    require_disk_space(root, log)
+    require_real_python()
+    ros_notice = system_ros_notice(drop_system_ros())
+    if ros_notice:
+        log(f"NOTE: {ros_notice}")
     if developer is None:
         developer = env_flag("DEV")
     if developer:
@@ -1069,6 +1099,7 @@ def run_flow(
         log("Skipping workspace build (--skip-build).")
     else:
         build_workspace(root, run_command, log, developer=developer)
+        warnings.extend(w for w in [avr_toolchain_warning(root)] if w)
 
     return {"mode": mode, "developer": developer, "fetch_method": effective,
             "skip_build": skip_build, "warnings": warnings}
