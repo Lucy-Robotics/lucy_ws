@@ -22,7 +22,7 @@ permissions:
 jobs:
   pixi:
     name: Pixi SBOM and vulnerability scan
-    uses: Lucy-Robotics/.github/.github/workflows/pixi-scan.yaml@cma/feat-scorecard-workflow
+    uses: Lucy-Robotics/.github/.github/workflows/pixi-scan.yaml@ae5e16f9fcba6c78e772f5ab758d23e0520b7e74 # master
     permissions:
       contents: read
       security-events: write
@@ -32,7 +32,7 @@ jobs:
   scorecard:
     name: OpenSSF Scorecard
     if: ${{ github.ref == 'refs/heads/master' }}
-    uses: Lucy-Robotics/.github/.github/workflows/scorecard.yaml@cma/feat-scorecard-workflow
+    uses: Lucy-Robotics/.github/.github/workflows/scorecard.yaml@ae5e16f9fcba6c78e772f5ab758d23e0520b7e74 # master
     permissions:
       contents: read
       actions: read
