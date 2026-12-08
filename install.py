@@ -48,6 +48,7 @@ from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
 from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
 from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
+from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -869,9 +870,7 @@ def patch_windows_rosbridge_signals(project_root: Path | str, log: Log = print) 
         source = script.read_text(encoding="utf-8")
         if ROSBRIDGE_SIGNAL_ORIGINAL not in source:
             continue
-        script.write_text(
-            source.replace(ROSBRIDGE_SIGNAL_ORIGINAL, ROSBRIDGE_SIGNAL_PATCHED), encoding="utf-8"
-        )
+        write_text_unlinked(script, source.replace(ROSBRIDGE_SIGNAL_ORIGINAL, ROSBRIDGE_SIGNAL_PATCHED))
         patched.append(str(script))
 
     if patched:
@@ -914,9 +913,8 @@ def patch_windows_rpyutils_dll_lock(project_root: Path | str, log: Log = print) 
         source = module.read_text(encoding="utf-8")
         if RPYUTILS_DLL_UNLOCKED in source or RPYUTILS_DLL_ORIGINAL not in source:
             continue
-        module.write_text(
-            source.replace(RPYUTILS_DLL_ORIGINAL, RPYUTILS_DLL_UNLOCKED) + RPYUTILS_DLL_LOCKED,
-            encoding="utf-8",
+        write_text_unlinked(
+            module, source.replace(RPYUTILS_DLL_ORIGINAL, RPYUTILS_DLL_UNLOCKED) + RPYUTILS_DLL_LOCKED
         )
         patched.append(str(module))
 
