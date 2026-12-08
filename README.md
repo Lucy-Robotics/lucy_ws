@@ -54,6 +54,10 @@ export PATH="$HOME/.pixi/bin:$PATH"
 
 For Gazebo/RViz GL, also see the [NixOS notes](docs/developer_lucy_packages.md#platform-setup) in the developer guide.
 
+### Android
+
+See [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
+
 ### Windows
 
 `Lucy-Setup.exe` is built from [Lucy-Windows-Installer](https://github.com/Lucy-Robotics/Lucy-Windows-Installer).
