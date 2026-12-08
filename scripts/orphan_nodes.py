@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import signal
 import subprocess
 
 WINDOWS_PROCESS_TABLE = [
@@ -49,7 +48,4 @@ def reap_orphaned_nodes(workspace: str) -> None:
     if os.name != "nt":
         return
     for pid in orphaned_node_pids(windows_processes(), workspace):
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, check=False)
