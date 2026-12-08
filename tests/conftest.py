@@ -13,9 +13,10 @@ os.chdir(ROOT)
 
 
 @pytest.fixture
-def isolated_state(monkeypatch):
+def isolated_state(monkeypatch, tmp_path):
     import json
 
+    import components
     from launcher import state as state_module
     from launcher.state import LauncherState
 
@@ -26,6 +27,7 @@ def isolated_state(monkeypatch):
     ):
         tracked.clear()
 
+    components.save(tmp_path, dict.fromkeys(components.DEFAULTS, True))
     config = json.loads((ROOT / "config" / "launcher_config.json").read_text())
     for target, value in {
         "launcher.state.load_state": lambda: {"modifiers": []},
@@ -34,6 +36,7 @@ def isolated_state(monkeypatch):
         "launcher.package._ros_pkg_installed": lambda _name: True,
         "launcher.package._pane_exit_status": lambda _pkg_id: None,
         "launcher.package.run_shell_command": lambda *_a, **_k: False,
+        "launcher.package.WORKSPACE_ROOT": tmp_path,
     }.items():
         monkeypatch.setattr(target, value)
 
