@@ -87,7 +87,7 @@ def install_rustup(cargo_bin: Path) -> None:
     log.warning("rustup not found in Pixi env - installing automatically...")
     url = rustup_init_url()
     if is_windows():
-        init_path = Path.home() / "lucy-rustup-init.exe"
+        init_path = Path.home() / "rustup-init.exe"
     else:
         init_path = Path(os.environ["CARGO_HOME"]) / "rustup-init"
 
