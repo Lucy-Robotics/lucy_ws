@@ -1,29 +1,17 @@
 """Tests for keeping slow status probes off the launcher's UI thread.
 
 Readiness checks come from launcher_config.json as arbitrary shell, and core's
-takes seconds (a `ros2 control list_controllers` behind a Pixi activation, and
-longer still when controller_manager is down). Running them between getch()
+takes seconds (a shell probe behind a Pixi activation). Running them between getch()
 calls freezes the TUI for the length of the slowest probe: a keypress lands only
 once every probe has returned.
 """
 
-import os
-import subprocess
-import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
 from launcher import StatusPoller
-
-ROOT = Path(__file__).resolve().parents[1]
-
-# controllers_active.sh needs an executable fake pixi on PATH and kills the probe by process group
-posix_only = pytest.mark.skipif(
-    sys.platform == "win32", reason="POSIX-only shell helper"
-)
 
 
 class FakeState:
@@ -119,144 +107,6 @@ def test_idle_interval_stops_probing():
         assert _wait_for(lambda: state.probes > settled)
     finally:
         poller.stop()
-
-
-@posix_only
-def test_controllers_probe_caches_a_result_slower_than_its_ttl(tmp_path):
-    """The cache is stamped when the probe finishes, not when it starts.
-
-    `ros2 control list_controllers` routinely outruns the TTL — it waits on
-    /controller_manager, up to LUCY_CONTROLLERS_TIMEOUT when the manager is
-    down. Stamping at entry writes an entry that is already expired, so the
-    expensive path, the only one worth caching, never produces a hit and every
-    poll pays full price."""
-    home = tmp_path / "home"
-    (home / ".pixi" / "bin").mkdir(parents=True)
-    fake_pixi = home / ".pixi" / "bin" / "pixi"
-    fake_pixi.write_text("#!/usr/bin/env bash\nsleep 3\n")
-    fake_pixi.chmod(0o755)
-
-    env = {
-        **os.environ,
-        "HOME": str(home),
-        "TMPDIR": str(tmp_path),
-        "LUCY_CONTROLLERS_CACHE_TTL": "2",
-        "LUCY_CONTROLLERS_TIMEOUT": "10",
-    }
-    script = str(ROOT / "scripts" / "controllers_active.sh")
-
-    started = time.time()
-    subprocess.run(["bash", script], cwd=ROOT, env=env, capture_output=True)
-    cold = time.time() - started
-    assert cold >= 3.0, "the probe was not actually exercised"
-
-    started = time.time()
-    subprocess.run(["bash", script], cwd=ROOT, env=env, capture_output=True)
-    assert time.time() - started < 1.5, (
-        "a probe slower than the TTL was not cached; every caller re-runs it"
-    )
-
-
-def _fake_pixi(tmp_path, body):
-    """A stand-in `pixi` on PATH, plus the env that points the probe at it."""
-    home = tmp_path / "home"
-    (home / ".pixi" / "bin").mkdir(parents=True, exist_ok=True)
-    fake = home / ".pixi" / "bin" / "pixi"
-    fake.write_text(body)
-    fake.chmod(0o755)
-    return {
-        **os.environ,
-        "HOME": str(home),
-        "TMPDIR": str(tmp_path),
-        "LUCY_CONTROLLERS_CACHE_TTL": "30",
-        "LUCY_CONTROLLERS_TIMEOUT": "10",
-    }
-
-
-def _controllers_active(env, *args):
-    return subprocess.run(
-        ["bash", str(ROOT / "scripts" / "controllers_active.sh"), *args],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-    ).returncode
-
-
-@posix_only
-def test_probe_caches_the_count_so_two_thresholds_do_not_collide(tmp_path):
-    """The launcher asks the same probe two questions one stage apart — "did
-    /controller_manager answer at all" and "is anything active yet" — and the
-    answers must not contaminate each other. Caching a verdict rather than the
-    count served the first caller's threshold to the second, so whichever stage
-    ran first decided both."""
-    env = _fake_pixi(
-        tmp_path,
-        "#!/usr/bin/env bash\n"
-        "echo 'joint_state_broadcaster jsb/JSB active'\n"
-        "echo 'left_arm_controller     jtc/JTC inactive'\n",
-    )
-    # Ask the strict question first; its answer must not become the cached verdict.
-    assert _controllers_active(env, "2") != 0, "2 active reported, only 1 is"
-    assert _controllers_active(env, "1") == 0, (
-        "the cached answer to a stricter threshold was reused for a looser one"
-    )
-    assert _controllers_active(env, "0") == 0
-
-
-@posix_only
-def test_a_manager_that_never_answers_is_not_reported_as_zero_active(tmp_path):
-    """`min_active 0` asks only whether the manager answered. A timed-out probe
-    produces no output, and counting that as "answered, none active" would let
-    the controller-manager stage pass while nothing is running at all."""
-    env = _fake_pixi(tmp_path, "#!/usr/bin/env bash\nsleep 60\n")
-    env["LUCY_CONTROLLERS_TIMEOUT"] = "2"
-    assert _controllers_active(env, "0") != 0
-
-
-@posix_only
-def test_timed_out_probe_leaves_no_orphaned_node(tmp_path):
-    """`ros2 control` runs the rclpy node as a child of itself, so signalling
-    only the handle the script holds leaves the node alive holding a DDS
-    participant. The launcher polls core's readiness for as long as core is up,
-    so one escapes per timed-out poll and they accumulate."""
-    home = tmp_path / "home"
-    (home / ".pixi" / "bin").mkdir(parents=True)
-    child_pid_file = tmp_path / "child.pid"
-    fake_pixi = home / ".pixi" / "bin" / "pixi"
-    fake_pixi.write_text(
-        "#!/usr/bin/env bash\n"
-        "sleep 300 &\n"
-        f"echo $! > {child_pid_file}\n"
-        "sleep 300\n"
-    )
-    fake_pixi.chmod(0o755)
-
-    subprocess.run(
-        ["bash", str(ROOT / "scripts" / "controllers_active.sh")],
-        cwd=ROOT,
-        capture_output=True,
-        env={
-            **os.environ,
-            "HOME": str(home),
-            "TMPDIR": str(tmp_path),
-            "LUCY_CONTROLLERS_TIMEOUT": "2",
-        },
-    )
-
-    child_pid = int(child_pid_file.read_text().strip())
-    assert _wait_for(lambda: not _alive(child_pid), timeout=5.0), (
-        f"pid {child_pid} outlived the probe that spawned it"
-    )
-
-
-def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def test_exit_prompt_survives_a_redraw_tick():

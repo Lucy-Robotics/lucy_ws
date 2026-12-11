@@ -18,6 +18,14 @@ DDS_LOCALHOST_OFF = ("0", "false", "no", "off", "disable")
 FALLBACK_DELAY_S = 25.0
 DISCOVERY_SETTLE_S = 3.0
 WINDOWS_EXEC_SUFFIXES = (".exe", ".bat", ".cmd")
+CRLF_LOG_FORMAT = "[{severity}] [{time}] [{name}]: {message}\r"
+
+
+def apply_windows_log_output(windows: bool = os.name == "nt") -> None:
+    if not windows:
+        return
+    os.environ.setdefault("PYTHONUNBUFFERED", "1")
+    os.environ.setdefault("RCUTILS_CONSOLE_OUTPUT_FORMAT", CRLF_LOG_FORMAT)
 
 
 def node_argv(package: str, executable: str) -> list[str]:
@@ -133,10 +141,9 @@ def validate_windows_ros_runtime() -> None:
 def _joint_state_fallback_enabled() -> bool:
     """Whether to stand in for joint_state_broadcaster.
 
-    controller_manager crashes on startup on win-64, so no controller spawns and
-    nothing publishes /joint_states, leaving the control panel with no pose to
-    draw. Set LUCY_JOINT_STATE_FALLBACK=0 once ros2_control works on Windows,
-    otherwise this would publish alongside joint_state_broadcaster.
+    Without a running joint_state_broadcaster nothing publishes /joint_states,
+    leaving the control panel with no pose to draw. Set
+    LUCY_JOINT_STATE_FALLBACK=0 to turn it off.
     """
     if os.name != "nt":
         return False
@@ -275,7 +282,10 @@ def main() -> int:
         refuse_gazebo_on_windows()
         return 1
 
+    from orphan_nodes import reap_orphaned_nodes
+
     apply_dds_scope()
+    apply_windows_log_output()
     apply_domain_id(sys.argv[1:])
     configure_windows_dll_search_path()
     if os.name == "nt" and os.environ.get("CONDA_PREFIX"):
@@ -309,6 +319,7 @@ def main() -> int:
             waiter.join(timeout=5)
         for proc in fallback:
             _stop(proc)
+        reap_orphaned_nodes(str(ROOT))
 
 
 if __name__ == "__main__":

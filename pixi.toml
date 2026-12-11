@@ -5,7 +5,14 @@ channels = [
   "https://prefix.dev/robostack-jazzy",
   "https://prefix.dev/conda-forge",
 ]
-platforms = ["linux-64", "linux-aarch64", "osx-arm64", "osx-64", "win-64"]
+platforms = [
+  "linux-64",
+  "linux-aarch64",
+  { name = "osx-arm64-macos-14-0", platform = "osx-arm64", macos = "14.0" },
+  { name = "osx-64-macos-14-0", platform = "osx-64", macos = "14.0" },
+  "win-64",
+]
+requires-pixi = ">=0.78.0"
 
 # --- shared build / tooling (default feature) ---
 [dependencies]
@@ -39,7 +46,7 @@ channels = [
 [feature.ros.dependencies]
 # Pin distro mutex so all RoboStack packages come from the same rebuild cycle.
 # See: https://github.com/RoboStack/ros-jazzy/issues/125
-ros2-distro-mutex = ">=0.15,<0.16"
+ros2-distro-mutex = ">=0.21,<0.22"
 ros-jazzy-desktop = "*"
 ros-jazzy-ros-gz = "*"
 ros-jazzy-rosbridge-suite = "*"
@@ -54,20 +61,22 @@ ros-jazzy-backward-ros = "*"
 
 [feature.ros.target.osx-arm64.dependencies]
 pygraphviz = "*"
+lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
 [feature.ros.target.osx-64.dependencies]
 pygraphviz = "*"
+lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
 [feature.ros.target.osx-arm64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/scripts/macos/lld_cc.sh" }
 
 [feature.ros.target.osx-64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/scripts/macos/lld_cc.sh" }
 
 [feature.ros.target.win-64.dependencies]
-# controller_manager crashes on win-64, so nothing publishes /joint_states.
+# Stands in for joint_state_broadcaster when no controller publishes /joint_states.
 # joint_state_publisher supplies it from the URDF (viewer only, not driveable).
 ros-jazzy-joint-state-publisher = "*"
 # 0.17.x imports em.OVERRIDE_OPT and cannot load extensions against empy 4.
@@ -106,6 +115,7 @@ test-only = "python scripts/ci_colcon_test.py --merge-install"
 
 [feature.panel.tasks]
 panel-install = { cmd = "yarn install", cwd = "src/lucy_control_panel" }
+robot-glb = { cmd = "(git -C build/mesh_tools pull -q || git clone -q https://github.com/Lucy-Robotics/mesh_tools build/mesh_tools) && npm ci --prefix build/mesh_tools --no-audit --no-fund && node build/mesh_tools/src/cli.ts src/{{ robot }}", args = ["robot"], description = "Write the GLB meshes of a robot repo in src/" }
 panel-dev = { cmd = "yarn dev", cwd = "src/lucy_control_panel" }
 panel-build = { cmd = "yarn build", cwd = "src/lucy_control_panel", inputs = [
   "src/lucy_control_panel/src",
@@ -137,8 +147,7 @@ sim = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=sim" }
 sim-headless = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=sim headless:=true" }
 sim-rviz = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=sim headless:=true rviz:=true" }
 # Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-real-linux = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=real bridge:=linux" }
-real-mcu-bridge = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=real bridge:=mcu_bridge" }
+real = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=real" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing

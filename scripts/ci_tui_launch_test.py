@@ -25,14 +25,20 @@ from ci_tui_driver import OUTER_SOCKET, SESSION, cpu_seconds, panel_serves, pids
 
 UP_TIMEOUT_S = float(os.environ.get("LUCY_CI_BRINGUP_TIMEOUT", "300"))
 FEEDBACK_LAG_S = 30.0
+# DDS shows this test a new publisher a moment after it exists
+DISCOVERY_LAG_S = 5.0
 STEADY_S = 20.0
 MAX_LAUNCHER_CPU_S = 5.0
 CORE_PATTERN = "bin/[r]os2 launch lucy_bringup"
 STACK_PATTERNS = (CORE_PATTERN, "[r]osbridge_websocket", "[r]obot_state_publisher", "[r]os2_control_node", "[v]ite/bin/vite")
 
 
+def rosbridge_up() -> bool:
+    return bool(pids(CORE_PATTERN)) and port_open(ROSBRIDGE_PORT)
+
+
 def core_up(ros: Ros) -> bool:
-    return bool(pids(CORE_PATTERN)) and port_open(ROSBRIDGE_PORT) and ros.joint_states_publishers() > 0
+    return rosbridge_up() and ros.joint_states_publishers() > 0
 
 
 def check_feedback_matches(ros: Ros) -> None:
@@ -42,7 +48,10 @@ def check_feedback_matches(ros: Ros) -> None:
         core, panel = status("Core"), status("Control Panel")
         is_core_up, is_panel_up = core_up(ros), panel_serves()
         if core == "RUNNING" and not is_core_up:
-            raise CheckFailed("TUI says Core RUNNING but rosbridge or /joint_states is down")
+            if not rosbridge_up():
+                raise CheckFailed("TUI says Core RUNNING but rosbridge is down")
+            wait_for("/joint_states to be discovered after the TUI said Core RUNNING",
+                     lambda: ros.joint_states_publishers() > 0, DISCOVERY_LAG_S)
         if panel == "RUNNING" and not is_panel_up:
             raise CheckFailed("TUI says Control Panel RUNNING but the panel does not answer")
         if core == "RUNNING" and panel == "RUNNING":

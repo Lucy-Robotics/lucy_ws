@@ -267,8 +267,9 @@ def test_every_core_stage_keeps_its_counter_at_the_minimum_width():
     core = _core_config()
     base = len("> [x] ") + len(core["name"]) + len(" [LOADING]")
     room = MIN_TERM_WIDTH - base - 1
-    total = len(core["readiness_stages"])
-    for index, stage in enumerate(core["readiness_stages"], start=1):
+    stages = [s for s in core["readiness_stages"] if "check" in s]
+    total = len(stages) + 4
+    for index, stage in enumerate(stages, start=1):
         shown = tui._fit(f" {index}/{total} {stage['label']}...", room)
         assert len(shown) <= room
         assert f"{index}/{total}" in shown
@@ -280,19 +281,23 @@ def test_core_config_declares_the_stages_of_its_old_composite_probe():
     """The stages replace core's `&&` chain, so nothing it checked may be lost."""
     core = _core_config()
     assert "readiness_check" not in core, "a leftover check would shadow the stages"
-    checks = [s["check"] for s in core["readiness_stages"]]
-    assert all(s["label"] for s in core["readiness_stages"])
+    stages = core["readiness_stages"]
+    checks = [s["check"] for s in stages if "check" in s]
+    assert all(s["label"] for s in stages if "check" in s)
     joined = " ".join(checks)
     assert "port_open.sh ${PORT_ROSBRIDGE:-9090}" in joined
     # `[c]onfig_pipeline_node` — the bracket keeps pgrep from matching itself.
     assert "onfig_pipeline_node" in joined
-    assert "controllers_active.sh" in checks[-1]
+    assert stages[-1] == {"supervisor_state": "${LUCY_CONTROL_STATE_FILE}"}
+    assert "controllers_active" not in joined
 
 
 def test_no_stage_matches_a_process_name_pgrep_cannot_see():
     """`pgrep` without -f matches the kernel's `comm`, truncated to 15 chars, so
     a longer pattern silently never matches and wedges the readout."""
     for stage in _core_config()["readiness_stages"]:
+        if "check" not in stage:
+            continue
         for match in re.finditer(r"pgrep\s+(-\w+)\s+(\S+)", stage["check"]):
             flags, pattern = match.groups()
             if "f" in flags:
@@ -302,24 +307,3 @@ def test_no_stage_matches_a_process_name_pgrep_cannot_see():
                 f"{stage['label']!r} greps {name!r} ({len(name)} chars) without -f; "
                 "pgrep can never match it"
             )
-
-
-def test_the_costly_probe_is_confined_to_the_end_of_the_walk():
-    """The one stage that shells out to `ros2 control`; cheap stages go first."""
-    checks = [s["check"] for s in _core_config()["readiness_stages"]]
-    costly = [i for i, c in enumerate(checks) if "controllers_active" in c]
-    assert costly, "core no longer checks that controllers came up"
-    assert costly == list(
-        range(costly[0], len(checks))
-    ), "a cheap stage sits after the costly probe"
-
-
-def test_repeated_controller_probes_share_one_call():
-    """Two stages ask `controllers_active.sh` at different thresholds."""
-    checks = [s["check"] for s in _core_config()["readiness_stages"]]
-    thresholds = [c.rsplit(None, 1)[-1] for c in checks if "controllers_active" in c]
-    assert len(set(thresholds)) == len(thresholds), "two stages ask the same question"
-    script = (
-        DEFAULT_CONFIG_FILE.parent.parent / "scripts" / "controllers_active.sh"
-    ).read_text()
-    assert "${active}" in script.split("printf")[-1], "the cache must hold the count"

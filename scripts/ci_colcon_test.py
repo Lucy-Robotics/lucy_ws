@@ -49,9 +49,6 @@ def run(command: list[str], *, check: bool = False) -> subprocess.CompletedProce
     )
 
 
-WINDOWS_IGNORE = ["--packages-ignore", "lucy_ros2_control"] if sys.platform == "win32" else []
-
-
 def get_skipped_packages() -> list[str]:
     """Return packages that should be excluded from testing."""
     skip = list(BASE_SKIP)
@@ -60,35 +57,6 @@ def get_skipped_packages() -> list[str]:
         skip.append("thais_urdf")
 
     return skip
-
-
-def get_tested_packages(skip: list[str]) -> list[str]:
-    """Return the package names that colcon would test."""
-    command = [
-        "colcon",
-        "list",
-        "--names-only",
-        *WINDOWS_IGNORE,
-        "--packages-skip",
-        *skip,
-    ]
-
-    result = subprocess.run(
-        command,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    if result.returncode != 0:
-        return []
-
-    return [
-        line.strip()
-        for line in result.stdout.splitlines()
-        if line.strip()
-    ]
 
 
 def tail_file(path: Path, lines: int) -> None:
@@ -120,27 +88,12 @@ def contains_pattern(path: Path, pattern: re.Pattern[str]) -> bool:
     return bool(pattern.search(content))
 
 
-def dump_failure_logs(skip: list[str]) -> None:
+def dump_failure_logs() -> None:
     """Dump colcon test results and relevant failure logs."""
-
-    tested = get_tested_packages(skip)
 
     print("::group::colcon test-result")
 
-    if tested:
-        command = [
-            "colcon",
-            "test-result",
-            "--verbose",
-            "--packages-select",
-            *tested,
-        ]
-    else:
-        command = [
-            "colcon",
-            "test-result",
-            "--verbose",
-        ]
+    command = ["colcon", "test-result", "--verbose"]
 
     subprocess.run(
         command,
@@ -201,7 +154,6 @@ def main() -> int:
         "colcon",
         "test",
         "--return-code-on-test-failure",
-        *WINDOWS_IGNORE,
         "--packages-skip",
         *skip,
         *sys.argv[1:],
@@ -210,7 +162,7 @@ def main() -> int:
     result = run(args)
 
     if result.returncode != 0:
-        dump_failure_logs(skip)
+        dump_failure_logs()
 
     return result.returncode
 

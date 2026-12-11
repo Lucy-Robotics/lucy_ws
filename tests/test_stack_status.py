@@ -56,3 +56,14 @@ def test_ready_core_is_written_once(tmp_path, monkeypatch):
     out.unlink()
     module.write_stack_status(state)
     assert not out.exists()
+
+
+def test_failed_core_forwards_status_and_reason(tmp_path, monkeypatch):
+    out = tmp_path / "status"
+    monkeypatch.setenv("LUCY_STACK_STATUS_FILE", str(out))
+    monkeypatch.setattr(module, "_last_written", None)
+    core = _core(stage={"index": 7, "total": 9, "label": "x", "kind": "fault", "reason": "boom"})
+    module.write_stack_status(FakeState(core))
+    written = json.loads(out.read_text())
+    assert written["status"] == "failed" and written["reason"] == "boom"
+    assert written["ready"] is False and written["index"] == 7

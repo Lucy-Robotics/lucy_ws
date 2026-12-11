@@ -118,9 +118,8 @@ def export_instance_env(session=TMUX_SESSION, environ=os.environ):
     # Gazebo transport is not scoped by the ROS domain: two simulators on one
     # host would otherwise exchange clock and joint topics.
     environ.setdefault("GZ_PARTITION", session)
-    # Ready markers the readiness checks read (supervisor, lucy_cli).
     environ.setdefault(
-        "LUCY_CONTROL_READY_FILE", os.path.join(tmp, f"lucy_control_ready.{uid}.{session}")
+        "LUCY_CONTROL_STATE_FILE", os.path.join(tmp, f"lucy_control_state.{uid}.{session}")
     )
     environ.setdefault("LUCY_CLI_READY_FILE", os.path.join(tmp, f"lucy_cli.{session}.ready"))
 

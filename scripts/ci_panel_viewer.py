@@ -29,7 +29,7 @@ def watch_model(page) -> dict:
             model["done_at"] = time.time()
 
     def on_frame(payload) -> None:
-        head = payload[:120] if isinstance(payload, str) else ""
+        head = payload[:120].replace("\\/", "/") if isinstance(payload, str) else ""
         if '"service_response"' in head and '"/mesh/get"' in head:
             model["replies"] += 1
 

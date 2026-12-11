@@ -190,6 +190,28 @@ def check_meshes_resolve_locally(urdf: str) -> None:
     log(f"all {len(set(refs))} mesh references resolve inside the workspace")
 
 
+def check_supervisor_ready() -> None:
+    sys.path.insert(0, str(ROOT))
+    from launcher.supervisor_state import read_supervisor_state
+
+    deadline = time.time() + CONTROLLER_TIMEOUT_S
+    data = None
+    while time.time() < deadline:
+        data = read_supervisor_state("${LUCY_CONTROL_STATE_FILE}")
+        if data and data["state"] == "READY":
+            active = data.get("active")
+            if not isinstance(active, int) or active > 0:
+                log(f"supervisor READY ({active} controller(s) active)")
+                return
+        if data and data["state"] in ("FAULT", "AWAITING_CALIBRATION"):
+            raise CheckFailed(
+                f"supervisor is {data['state']}: {data.get('reason') or 'no reason given'}"
+            )
+        time.sleep(2.0)
+    state = data["state"] if data else "no state file"
+    raise CheckFailed(f"supervisor never reached READY within {CONTROLLER_TIMEOUT_S:.0f}s ({state})")
+
+
 def check_controllers_active() -> None:
     """Wait until every loaded controller is active.
 
@@ -288,6 +310,7 @@ def main() -> int:
         for check in (
             lambda: check_single_robot_description_publisher(node),
             lambda: check_robot_description_is_latched(node),
+            lambda: check_supervisor_ready(),
             lambda: check_controllers_active(),
             lambda: check_urdf_reaches_a_websocket_client(),
         ):

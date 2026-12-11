@@ -6,6 +6,7 @@ import subprocess
 from .constants import LOADING_TIMEOUT, WORKSPACE_ROOT
 from .config import save_state
 from .shell import run_shell_command, _pane_exit_status
+from .supervisor_state import SUPERVISOR_STAGE, supervisor_stage
 
 
 def _env_enabled(var_name):
@@ -33,6 +34,10 @@ def _readiness_stages(raw):
     stages = []
     for entry in raw or []:
         if not isinstance(entry, dict):
+            continue
+        state_path = entry.get("supervisor_state")
+        if state_path:
+            stages.append((SUPERVISOR_STAGE, str(state_path)))
             continue
         label, check = entry.get("label"), entry.get("check")
         if label and check:
@@ -163,6 +168,8 @@ class Package:
         the list precisely because nothing reaches them until the cheap ones
         pass."""
         for index, (label, check) in enumerate(self.readiness_stages):
+            if label == SUPERVISOR_STAGE:
+                return supervisor_stage(index, check)
             if not run_shell_command(check, capture_output=True):
                 return False, {
                     "index": index + 1,

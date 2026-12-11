@@ -22,6 +22,9 @@ skips the prompt, LUCY_SKIP_PIXI_UPGRADE=1 fails instead.
 On Linux/macOS a missing tmux (needed by launch_lucy.sh) is installed with
 `pixi global install tmux`; an existing tmux is never replaced.
 LUCY_TMUX_AUTO_INSTALL=1 skips the prompt, LUCY_SKIP_TMUX_INSTALL=1 only warns.
+
+The install stops first when the disk lacks the space it needs (scripts/host/disk_space.py);
+LUCY_SKIP_DISK_CHECK=1 skips that check.
 """
 
 from __future__ import annotations
@@ -37,6 +40,16 @@ import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Callable, Iterable, Optional
+
+from install_retry import with_retries
+
+sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
+from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
+from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
+from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
+from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
+from host.unlinked_write import write_text_unlinked  # noqa: E402
+from macos import linker as macos_linker  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 
@@ -55,6 +68,9 @@ REQUIREMENT_DOCS = {
     "msvc": ("Visual Studio Build Tools (Desktop development with C++)",
              "https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022"),
     "workspace-path": ("Workspace path without spaces", ""),
+    "macos-sdk": ("macOS SDK the Pixi linker can read", ""),
+    "disk-space": ("Free disk space", ""),
+    "host-python": ("Python interpreter", ""),
     "nix-ld": (" REQUIREMENT, MANUAL ACTION REQUIRED:\nPlease enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details."),
 }
 
@@ -691,9 +707,13 @@ def fetch_repo_git(
     mode: str, run_command: Callable, log: Log,
 ) -> None:
     if mode == "repair" or not os.path.isdir(os.path.join(dest, ".git")):
-        safe_rmtree(dest)
         log(f"Cloning {repo_name} (branch {branch}) ...")
-        run_command(["git", "clone", "-b", branch, url, dest])
+
+        def clone() -> None:
+            safe_rmtree(dest)
+            run_command(["git", "clone", "--filter=blob:none", "-b", branch, url, dest])
+
+        with_retries(f"Cloning {repo_name}", clone, log)
         return
 
     log(f"Updating {repo_name} (branch {branch}) ...")
@@ -702,7 +722,7 @@ def fetch_repo_git(
     if current_url and current_url != url:
         log(f"install: updating origin remote for {repo_name} -> {url}")
         run_command(git + ["remote", "set-url", "origin", url])
-    run_command(git + ["fetch", "origin"])
+    with_retries(f"Fetching {repo_name}", lambda: run_command(git + ["fetch", "origin"]), log)
     if run_command(git + ["checkout", branch], check=False) != 0:
         run_command(git + ["checkout", "-b", branch, f"origin/{branch}"])
     if run_command(git + ["pull", "--ff-only", "origin", branch], check=False) != 0:
@@ -850,9 +870,7 @@ def patch_windows_rosbridge_signals(project_root: Path | str, log: Log = print) 
         source = script.read_text(encoding="utf-8")
         if ROSBRIDGE_SIGNAL_ORIGINAL not in source:
             continue
-        script.write_text(
-            source.replace(ROSBRIDGE_SIGNAL_ORIGINAL, ROSBRIDGE_SIGNAL_PATCHED), encoding="utf-8"
-        )
+        write_text_unlinked(script, source.replace(ROSBRIDGE_SIGNAL_ORIGINAL, ROSBRIDGE_SIGNAL_PATCHED))
         patched.append(str(script))
 
     if patched:
@@ -895,9 +913,8 @@ def patch_windows_rpyutils_dll_lock(project_root: Path | str, log: Log = print) 
         source = module.read_text(encoding="utf-8")
         if RPYUTILS_DLL_UNLOCKED in source or RPYUTILS_DLL_ORIGINAL not in source:
             continue
-        module.write_text(
-            source.replace(RPYUTILS_DLL_ORIGINAL, RPYUTILS_DLL_UNLOCKED) + RPYUTILS_DLL_LOCKED,
-            encoding="utf-8",
+        write_text_unlinked(
+            module, source.replace(RPYUTILS_DLL_ORIGINAL, RPYUTILS_DLL_UNLOCKED) + RPYUTILS_DLL_LOCKED
         )
         patched.append(str(module))
 
@@ -935,12 +952,34 @@ def build_local_realsense_optional(
     run_command(["bash", str(script)], cwd=str(project_root))
 
 
+def ensure_macos_linker(
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print
+) -> None:
+    if sys.platform != "darwin" or macos_linker.pixi_links_c(project_root):
+        return
+    sdk = macos_linker.active_sdk()
+    log(f"The Pixi linker cannot read the macOS SDK {sdk}.")
+    if macos_linker.command_line_tools_installed() and confirm_install(
+        "macos-sdk",
+        f"Use the Command Line Tools SDK instead (sudo xcode-select -s "
+        f"{macos_linker.COMMAND_LINE_TOOLS_DIR})?",
+        "LUCY_XCODE_SELECT_AUTO",
+        default=True,
+    ):
+        run_command(["sudo", "xcode-select", "-s", macos_linker.COMMAND_LINE_TOOLS_DIR], check=False)
+        if macos_linker.pixi_links_c(project_root):
+            log("macOS linker OK with the Command Line Tools SDK.")
+            return
+    fail("macos-sdk", macos_linker.unreadable_sdk_help(sdk))
+
+
 def build_workspace(
     project_root: Path | str,
     run_command: Callable = default_run_command,
     log: Log = print,
     developer: bool = False,
 ) -> None:
+    ensure_macos_linker(project_root, run_command, log)
     # colcon builds the Rust firmwares too, so cargo must exist first.
     setup_firmware_toolchain(project_root, run_command, log)
     log("Building ROS workspace (colcon) ...")
@@ -951,6 +990,17 @@ def build_workspace(
         log("Building the control panel for production ...")
         pixi_run(project_root, ["run", "panel-build"], run_command)
     build_local_realsense_optional(project_root, run_command, log)
+    warm_up_macos_first_launch(project_root, run_command, log)
+
+
+def warm_up_macos_first_launch(
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print
+) -> None:
+    if sys.platform != "darwin" or env_flag("LUCY_SKIP_WARM_UP"):
+        return
+    log("Warming up the first launch (macOS checks every new library once) ...")
+    run_command(["pixi", "run", "python", "scripts/macos/warm_up.py"],
+                check=False, cwd=str(project_root))
 
 
 def setup_firmware_toolchain(
@@ -973,6 +1023,22 @@ def setup_firmware_toolchain(
 # --- flow --------------------------------------------------------------------
 
 
+def require_disk_space(project_root: Path, log: Log = print) -> None:
+    if env_flag("LUCY_SKIP_DISK_CHECK"):
+        return
+    log(f"Checking free disk space on {project_root} ...")
+    shortfalls = disk_space_shortfalls(project_root)
+    if shortfalls:
+        fail("disk-space", disk_space_help(shortfalls))
+
+
+def require_real_python() -> None:
+    try:
+        use_real_interpreter()
+    except UnusablePythonError as exc:
+        fail("host-python", str(exc))
+
+
 def run_flow(
     project_root: Path | str,
     mode: InstallMode = "install",
@@ -987,6 +1053,11 @@ def run_flow(
     """Run a full install/update/repair/build-only; returns a summary."""
     root = Path(project_root)
     load_dotenv(root)
+    require_disk_space(root, log)
+    require_real_python()
+    ros_notice = system_ros_notice(drop_system_ros())
+    if ros_notice:
+        log(f"NOTE: {ros_notice}")
     if developer is None:
         developer = env_flag("DEV")
     if developer:
@@ -1026,6 +1097,7 @@ def run_flow(
         log("Skipping workspace build (--skip-build).")
     else:
         build_workspace(root, run_command, log, developer=developer)
+        warnings.extend(w for w in [avr_toolchain_warning(root)] if w)
 
     return {"mode": mode, "developer": developer, "fetch_method": effective,
             "skip_build": skip_build, "warnings": warnings}
