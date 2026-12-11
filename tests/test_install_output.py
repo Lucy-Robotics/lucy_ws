@@ -93,3 +93,28 @@ def test_build_workspace_sets_up_firmware_toolchain_before_colcon(monkeypatch):
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
     install.build_workspace("/tmp/ws", lambda *a, **k: 0, log=lambda m: None)
     assert calls.index(["run", "firmware-setup"]) < calls.index(["run", "build"])
+
+
+
+def test_build_skips_panel_install_without_control_panel(tmp_path, monkeypatch):
+    import components
+
+    calls = []
+    components.save(tmp_path, {**components.DEFAULTS, "visualisation": False, "control_panel": False})
+    monkeypatch.setenv("LUCY_SKIP_FIRMWARE_SETUP", "1")
+    monkeypatch.setattr(install, "pixi_run", lambda root, args, run_command: calls.append(args) or 0)
+    monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: None)
+    monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
+    install.build_workspace(tmp_path, lambda *a, **k: 0, log=lambda m: None)
+    assert calls == [["run", "build"]]
+
+
+def test_firmware_toolchain_skipped_when_firmware_left_out(tmp_path, monkeypatch):
+    import components
+
+    calls = []
+    components.save(tmp_path, {**components.DEFAULTS, "firmware": False})
+    monkeypatch.delenv("LUCY_SKIP_FIRMWARE_SETUP", raising=False)
+    monkeypatch.setattr(install, "pixi_run", lambda root, args, run_command: calls.append(args) or 0)
+    install.setup_firmware_toolchain(tmp_path, lambda *a, **k: 0, log=lambda m: None)
+    assert calls == []
