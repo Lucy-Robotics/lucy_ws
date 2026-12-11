@@ -34,9 +34,9 @@ def test_ticking_hardware_replaces_the_emulator(state):
 
 
 
-def test_unticking_default_emulator_is_refused(state):
+def test_unticking_default_emulator_keeps_it_ticked_without_a_warning(state):
     state.toggle("core")
-    assert state.toggle("emulator") == "One launch mode required"
+    assert state.toggle("emulator") is None
     assert state.get_by_id("emulator").selected
 
 
