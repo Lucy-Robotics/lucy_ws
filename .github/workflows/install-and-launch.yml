@@ -29,7 +29,7 @@ jobs:
       lucy_ws: ${{ steps.pick.outputs.lucy_ws }}
       repos: ${{ steps.pick.outputs.repos }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: Lucy-Robotics/lucy_ws
           ref: ${{ github.event.repository.name != 'lucy_ws' && (github.base_ref == 'master' && 'master' || 'dev') || '' }}
@@ -79,7 +79,7 @@ jobs:
       DEV: "false"
       CI: "true"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: Lucy-Robotics/lucy_ws
           ref: ${{ inputs.branches != '' && needs.installer-branches.outputs.lucy_ws || (github.event.repository.name != 'lucy_ws' && (github.base_ref == 'master' && 'master' || 'dev') || '') }}
