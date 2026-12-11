@@ -55,8 +55,8 @@ flowchart TB
 |------|---------|
 | `lucy_control_panel` | External UI - React app in the browser (rosbridge client) |
 | `Pixi_launcher` | Pixi env, `repos.json`, Control Center / launch |
-| `lucy_ros_packages` | Bringup, ros2_control, config pipeline, Modbus bridge, cameras, msgs |
-| `robot_packages` | `*_urdf` packages (e.g. `inmoov_urdf`, `so_arm101_urdf`) |
+| `lucy_ros_packages` | Bringup, generic robot launches (`lucy_robot_bringup`), ros2_control, config pipeline, Modbus bridge, cameras, msgs |
+| `robot_packages` | Declarative `*_urdf` packages (e.g. `inmoov_urdf`, `so_arm101_urdf`): description, `config/robot.yaml` manifest, no launch code |
 | `MCU` | Microcontrollers |
 | `Actuators` | PWM and/or UART bus motors (and related I2C/ADC devices when configured) |
 | `Gazebo_RViz` | Sim / viz; no Modbus |
@@ -66,7 +66,7 @@ flowchart TB
 | From | To | Path |
 |------|-----|------|
 | `lucy_control_panel` (browser) | `lucy_ros_packages` | rosbridge WebSocket: trajectories, config services/actions, camera subscribe |
-| Robot packages (`*_urdf`) | `lucy_ros_packages` | URDF + `config/hardware/active.yaml` (radians) |
+| Robot packages (`*_urdf`) | `lucy_ros_packages` | Manifest + hardware/Gazebo URDF entries + robot definition (radians, no physical limits); the calibrated `active.yaml` lives in `~/.local/share/lucy` |
 | Config pipeline | `lucy_embedded_firmware` | Per-board YAML → Cargo build → UF2 flash |
 | ros2_control | MCU | `LucySystemHardware` → SHM → `lucy_modbus_bridge` → USB Modbus |
 | MCU | Actuators | PWM and/or UART bus (plus I2C/ADC when configured) |
@@ -84,8 +84,28 @@ flowchart TB
 ## Multi-robot
 
 Launcher `robot_package` selects which robot package’s URDF and
-`config/hardware/` tree the stack uses. Workspace `config/repos.json` only
+hardware config the stack uses. `lucy_robot_bringup` reads that package's `config/robot.yaml`:
+the hardware entry (`urdf`) for `mock` and `real`, the Gazebo entry (`gazebo_urdf`) for `sim`. Workspace `config/repos.json` only
 pins git remotes/branches.
+
+## Where the robot config lives
+
+Robot packages hold the robot **definition** only (`config/robot_definition.yaml`: wiring,
+servo types, no physical limits). Each robot's state and derived files live outside them:
+
+```
+${LUCY_DATA_DIR:-${XDG_DATA_HOME:-~/.local/share}/lucy}/robots/<robot_package>/
+  hardware/    active.yaml (single source of truth), configs/, backups/, ...
+${LUCY_CACHE_DIR:-${XDG_CACHE_HOME:-~/.cache}/lucy}/robots/<robot_package>/
+  generated/   <robot>_ros2_control.xacro, controllers.yaml, joint_limits.yaml, gazebo files
+  firmware/    per-board firmware config
+```
+
+The first start seeds `active.yaml` from the definition. Every launch regenerates the cache
+when `active.yaml` changed, so `rm -r ~/.cache/lucy` is always safe. A real robot whose
+enabled actuators lack physical limits starts without ros2_control ("calibration requise")
+until it is calibrated. Details and overrides (`LUCY_CONFIG_DIR`):
+[lucy_config_pipeline README](../../src/lucy_ros_packages/lucy_config_pipeline/README.md#where-the-config-lives).
 
 ## Related
 

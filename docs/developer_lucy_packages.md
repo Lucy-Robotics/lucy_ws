@@ -196,7 +196,7 @@ ros2 launch lucy_bringup lucy.launch.py mode:=sim
 | Real robot, through the bridge its robot package names | `pixi run real` | `mode:=real` |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
-- `mode:=real` needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml` (`linux` for USB-serial servos driven from the host, like SO-ARM101; `mcu_bridge` for microcontroller boards). Fork the package to drive a robot another way. `headless:=true` needs `mode:=sim`. Invalid combinations stop the launch with the command to use.
+- `mode:=real` needs the robot package to name its bridge with `bridge:` in `config/robot.yaml` (`linux` for USB-serial servos driven from the host, like SO-ARM101; `mcu_bridge` for microcontroller boards). Fork the package to drive a robot another way. `headless:=true` needs `mode:=sim`. Invalid combinations stop the launch with the command to use.
 - In `mode:=real`, `lucy_control_supervisor` starts the host firmware of that bridge (`lucy_embedded_firmware_<bridge>` colcon package, resolved like `ros2 run`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>` in their environment. In the launcher TUI, the **ROS domain ID** row does this for core, its windows and its readiness checks (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 
@@ -204,7 +204,7 @@ ros2 launch lucy_bringup lucy.launch.py mode:=sim
 
 From **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes mock ros2_control artifacts and calls **`/lucy_control/restart`**. Hardware mode runs the same **RELOAD** after BUILD/FLASH.
 
-**Gazebo caveat:** joint changes in URDF hardware blocks may require a full Gazebo restart when `use_gazebo_sim:=true`.
+**Gazebo caveat:** joint changes in URDF hardware blocks may require a full Gazebo restart in `mode:=sim`.
 
 ## Ports and environment
 

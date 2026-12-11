@@ -13,7 +13,7 @@ sudo picotool load -fx install/lucy_embedded_firmware_rp2040/share/lucy_embedded
 ## Run
 
 1. Run core on the real robot. The robot package names its bridge with `bridge:` in
-   `config/control.launch.yaml`: `linux` drives USB-serial servos from the host (SO-ARM101),
+   `config/robot.yaml`: `linux` drives USB-serial servos from the host (SO-ARM101),
    `mcu_bridge` relays to the microcontroller boards. Fork the package to drive it another way.
    lucy_control_supervisor starts the host firmware (`lucy_embedded_firmware_<bridge>` package) with the stack.
 LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
