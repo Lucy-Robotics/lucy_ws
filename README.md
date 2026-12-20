@@ -1,5 +1,8 @@
 # Lucy ROS 2 workspace (Jazzy)
 
+> [!IMPORTANT]
+> **This repository is no longer maintained.** Lucy now lives in a single repository: **[Lucy-Robotics/lucy](https://github.com/Lucy-Robotics/lucy)**. Install it from there, and open your issues and pull requests there.
+
 [![CI: dev](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml?query=branch%3Adev)
 [![CI: master](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml?query=branch%3Amaster)
 [![codecov](https://codecov.io/gh/Lucy-Robotics/lucy_ws/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy_ws)
